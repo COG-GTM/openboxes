@@ -63,4 +63,31 @@ class JsonControllerSearchSpec extends Specification implements DataTest, Contro
         then:
         response.text == '[]'
     }
+
+    void 'globalSearch and findProductByName keep two products that share a name, in the base order'() {
+        given:
+        Product twinA = new Product(productCode: 'BP4', name: 'Bench Twin', synonyms: []).save(validate: false)
+        Product twinB = new Product(productCode: 'BP5', name: 'Bench Twin', synonyms: []).save(validate: false)
+        ProductService productService = Stub(ProductService)
+        productService.searchProducts(_, _) >> [twinA, twinB, twinA, twinB, twinA]
+        controller.productService = productService
+        // findProductByName reads tag libraries (never label, handling icons) that unit tests don't wire
+        [twinA, twinB].each { it.metaClass.getHandlingIcons = { -> [] } }
+        controller.metaClass.getWarehouse = { -> [message: { Map attrs -> 'Never' }] }
+        params.term = 'Twin'
+
+        when:
+        controller.globalSearch()
+
+        then:
+        response.json*.id == [twinB.id, twinA.id]
+
+        when:
+        response.reset()
+        params.skipQuantity = 'true'
+        controller.findProductByName()
+
+        then:
+        response.json*.id == [twinB.id, twinA.id]
+    }
 }
