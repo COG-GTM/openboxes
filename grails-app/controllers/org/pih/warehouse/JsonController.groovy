@@ -811,7 +811,8 @@ class JsonController {
 
             // Get all products that match terms
             products = productService.searchProducts(terms, [])
-            products = products.unique()
+            // Linear de-dup by Product.equals (id), same first-occurrence order as Groovy's O(n^2) unique()
+            products = new ArrayList(new LinkedHashSet(products))
 
             if (terms) {
                 products = products.sort() {
@@ -1046,7 +1047,8 @@ class JsonController {
 
         // Get all products that match terms
         def products = productService.searchProducts(terms, [])
-        products = products.unique()
+        // Linear de-dup by Product.equals (id), same first-occurrence order as Groovy's O(n^2) unique()
+        products = new ArrayList(new LinkedHashSet(products))
 
         // Only calculate quantities if there are products - otherwise this will calculate quantities for all products in the system
         def location = Location.get(session.warehouse.id)
@@ -1066,9 +1068,9 @@ class JsonController {
             products = products.reverse()
         }
 
+        // products is already unique by id
         def items = []
         items.addAll(products)
-        items.unique { it.id }
         def json = items.collect { Product product ->
             def quantity = quantityMap[product.id] ?: 0
 
